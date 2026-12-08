@@ -13,4 +13,7 @@ public interface BoryaCompanionAccess {
     void boryaFishing$pet(ServerPlayer player);
     void boryaFishing$feed(ServerPlayer player);
     void boryaFishing$chat(ServerPlayer player);
+    void boryaFishing$buildFarm(ServerPlayer player);
+    void boryaFishing$buildHouse(ServerPlayer player);
+    void boryaFishing$stopBuild(ServerPlayer player);
 }

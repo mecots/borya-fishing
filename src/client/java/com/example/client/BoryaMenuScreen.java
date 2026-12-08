@@ -11,7 +11,7 @@ import net.minecraft.util.Mth;
 
 public class BoryaMenuScreen extends Screen {
 
-    private enum MainTab { FISHING, FRIENDSHIP }
+    private enum MainTab { FISHING, FRIENDSHIP, BUILD }
     private enum FishingSubTab { ACTION, UPGRADES }
 
     private final int entityId;
@@ -20,7 +20,7 @@ public class BoryaMenuScreen extends Screen {
     private MainTab mainTab = MainTab.FISHING;
     private FishingSubTab fishingSubTab = FishingSubTab.ACTION;
 
-    private String statusMessage = "Боря готов к рыбалке и общению!";
+    private String statusMessage = "Боря готов к рыбалке, дружбе и стройке!";
     private int petAnimTicks = 0;
     private int petCooldownTicks = 0;
     private Button petButton;
@@ -59,12 +59,17 @@ public class BoryaMenuScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal("Рыбалка"), b -> {
             mainTab = MainTab.FISHING;
             rebuildWidgets();
-        }).bounds(left + 10, top + 8, 125, 20).build()).active = (mainTab != MainTab.FISHING);
+        }).bounds(left + 10, top + 8, 84, 20).build()).active = (mainTab != MainTab.FISHING);
 
         addRenderableWidget(Button.builder(Component.literal("Дружба"), b -> {
             mainTab = MainTab.FRIENDSHIP;
             rebuildWidgets();
-        }).bounds(left + 145, top + 8, 125, 20).build()).active = (mainTab != MainTab.FRIENDSHIP);
+        }).bounds(left + 98, top + 8, 84, 20).build()).active = (mainTab != MainTab.FRIENDSHIP);
+
+        addRenderableWidget(Button.builder(Component.literal("Стройка"), b -> {
+            mainTab = MainTab.BUILD;
+            rebuildWidgets();
+        }).bounds(left + 186, top + 8, 84, 20).build()).active = (mainTab != MainTab.BUILD);
 
         if (mainTab == MainTab.FISHING) {
             addRenderableWidget(Button.builder(Component.literal("Действие"), b -> {
@@ -77,27 +82,42 @@ public class BoryaMenuScreen extends Screen {
                 rebuildWidgets();
             }).bounds(left + 145, top + 34, 115, 18).build()).active = (fishingSubTab != FishingSubTab.UPGRADES);
 
-            if (fishingSubTab == FishingSubTab.ACTION) {
-                initFishingAction(left, top);
-            } else {
-                initFishingUpgrades(left, top);
-            }
-        } else {
+            if (fishingSubTab == FishingSubTab.ACTION) initFishingAction(left, top);
+            else initFishingUpgrades(left, top);
+        } else if (mainTab == MainTab.FRIENDSHIP) {
             initFriendship(left, top);
+        } else {
+            initBuild(left, top);
         }
     }
 
-    private void initFishingAction(int left, int top) {
-        boolean isBiting = data.fishingState == BoryaCompanionData.FishingState.BITING;
-        boolean isWaiting = data.fishingState == BoryaCompanionData.FishingState.WAITING;
+    private void initBuild(int left, int top) {
+        addRenderableWidget(Button.builder(Component.literal("Построить грядку (3x3)"), b -> {
+            ClientPlayNetworking.send(new BoryaPackets.ActionPayload(entityId, BoryaPackets.ActionPayload.Action.BUILD_FARM, 0));
+            this.onClose();
+        }).bounds(left + 20, top + 56, 240, 22).build());
 
-        String label = isBiting ? "§aПодсечь!" : (isWaiting ? "Вытащить раньше" : "Закинуть удочку");
-        addRenderableWidget(Button.builder(Component.literal(label), b -> {
-            BoryaPackets.ActionPayload.Action act = (isBiting || isWaiting)
-                    ? BoryaPackets.ActionPayload.Action.REEL_IN
+        addRenderableWidget(Button.builder(Component.literal("Построить домик (5x5)"), b -> {
+            ClientPlayNetworking.send(new BoryaPackets.ActionPayload(entityId, BoryaPackets.ActionPayload.Action.BUILD_HOUSE, 0));
+            this.onClose();
+        }).bounds(left + 20, top + 86, 240, 22).build());
+
+        addRenderableWidget(Button.builder(Component.literal("Остановить стройку"), b -> {
+            ClientPlayNetworking.send(new BoryaPackets.ActionPayload(entityId, BoryaPackets.ActionPayload.Action.STOP_BUILD, 0));
+            this.onClose();
+        }).bounds(left + 20, top + 124, 240, 20).build());
+    }
+
+    private void initFishingAction(int left, int top) {
+        boolean isFishing = data.fishingState != BoryaCompanionData.FishingState.IDLE;
+        String label = isFishing ? "Хватит рыбачить" : (data.hasRod ? "Отправить к реке" : "Нужна удочка!");
+        Button fishBtn = addRenderableWidget(Button.builder(Component.literal(label), b -> {
+            BoryaPackets.ActionPayload.Action act = isFishing
+                    ? BoryaPackets.ActionPayload.Action.GIVE_FISH_TO_PLAYER
                     : BoryaPackets.ActionPayload.Action.CAST_ROD;
             ClientPlayNetworking.send(new BoryaPackets.ActionPayload(entityId, act, 0));
         }).bounds(left + 20, top + 76, 120, 20).build());
+        fishBtn.active = isFishing || data.hasRod;
 
         Button sellBtn = addRenderableWidget(Button.builder(Component.literal("Продать"), b ->
                 ClientPlayNetworking.send(new BoryaPackets.ActionPayload(entityId, BoryaPackets.ActionPayload.Action.SELL_ALL_FISH, 0))
@@ -143,10 +163,7 @@ public class BoryaMenuScreen extends Screen {
     }
 
     private Component getPetLabel() {
-        if (petCooldownTicks > 0) {
-            return Component.literal(String.format("Поглажен (%.1fс)", petCooldownTicks / 20.0f));
-        }
-        return Component.literal("Погладить");
+        return petCooldownTicks > 0 ? Component.literal(String.format("Поглажен (%.1fс)", petCooldownTicks / 20.0f)) : Component.literal("Погладить");
     }
 
     @Override
@@ -165,13 +182,11 @@ public class BoryaMenuScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
         this.renderBackground(g, mouseX, mouseY, delta);
-
         int left = (this.width - PANEL_W) / 2;
         int top = (this.height - PANEL_H) / 2;
 
         g.fill(left, top, left + PANEL_W, top + PANEL_H, 0xCC1E1E24);
         g.renderOutline(left, top, PANEL_W, PANEL_H, 0xFF6E7681);
-
         super.render(g, mouseX, mouseY, delta);
 
         g.drawString(this.font, "Монеты: " + data.currency, left + 20, top + PANEL_H - 32, 0xFFD700);
@@ -179,62 +194,39 @@ public class BoryaMenuScreen extends Screen {
 
         if (mainTab == MainTab.FISHING) {
             if (fishingSubTab == FishingSubTab.ACTION) {
-                int color = (data.fishingState == BoryaCompanionData.FishingState.BITING) ? 0x55FF55 : 0xCCCCCC;
-                g.drawString(this.font, data.fishingState.label, left + 20, top + 60, color);
-
+                g.drawString(this.font, data.fishingState.label, left + 20, top + 60, 0xCCCCCC);
                 g.drawString(this.font, "Улов:", left + 20, top + 104, 0xFFFFFF);
                 int y = top + 118;
                 for (BoryaCompanionData.FishType type : BoryaCompanionData.FishType.values()) {
                     int count = data.caughtFish.getOrDefault(type, 0);
-                    g.drawString(this.font,
-                            type.displayName + ": " + count + " шт. (" + type.sellPrice + " м.)",
-                            left + 24, y, type.rare ? 0xFFAA00 : 0xAAAAAA);
+                    g.drawString(this.font, type.displayName + ": " + count + " шт. (" + type.sellPrice + " м.)", left + 24, y, type.rare ? 0xFFAA00 : 0xAAAAAA);
                     y += 12;
                 }
             } else {
                 BoryaCompanionData.UpgradeType[] types = BoryaCompanionData.UpgradeType.values();
                 for (int i = 0; i < types.length; i++) {
                     BoryaCompanionData.UpgradeType type = types[i];
-                    int lvl = data.getUpgradeLevel(type);
                     int y = top + 64 + i * 38;
-                    g.drawString(this.font, type.title + " [" + lvl + "/" + type.maxLevel + "]", left + 20, y, 0xFFFFFF);
+                    g.drawString(this.font, type.title + " [" + data.getUpgradeLevel(type) + "/" + type.maxLevel + "]", left + 20, y, 0xFFFFFF);
                     g.drawString(this.font, type.effectDesc, left + 20, y + 11, 0xAAAAAA);
                 }
             }
-        } else {
+        } else if (mainTab == MainTab.FRIENDSHIP) {
             BoryaCompanionData.FriendshipRank rank = data.getRank();
             g.drawString(this.font, "Статус: " + rank.title + " (" + data.friendshipPoints + " очк.)", left + 20, top + 40, 0xFF88AA);
-
-            int barX = left + 20;
-            int barY = top + 54;
-            int barW = 240;
-            int fillW = (int) (barW * Mth.clamp(data.friendshipPoints / 350.0f, 0.0f, 1.0f));
-            g.fill(barX, barY, barX + barW, barY + 10, 0xFF33333A);
-            g.fill(barX, barY, barX + fillW, barY + 10, 0xFFFF5588);
-
-            int luckPct = Math.round(data.getFriendshipLuckBonus() * 100);
-            g.drawString(this.font, "Бонус дружбы: +" + luckPct + "% к шансу редкой рыбы", left + 20, top + 70, 0x88FF88);
-
-            int iconX = left + 140;
-            int iconY = top +
-
-
-
-
-
- 96;
-            g.drawCenteredString(this.font, "[ БОРЯ ]", iconX, iconY, 0xFFFFFF);
-
+            int fillW = (int) (240 * Mth.clamp(data.friendshipPoints / 350.0f, 0.0f, 1.0f));
+            g.fill(left + 20, top + 54, left + 260, top + 64, 0xFF33333A);
+            g.fill(left + 20, top + 54, left + 20 + fillW, top + 64, 0xFFFF5588);
+            g.drawString(this.font, "Бонус дружбы: +" + Math.round(data.getFriendshipLuckBonus() * 100) + "% к редкой рыбе", left + 20, top + 70, 0x88FF88);
+            g.drawCenteredString(this.font, "[ БОРЯ ]", left + 140, top + 96, 0xFFFFFF);
             if (petAnimTicks > 0) {
-                int ox = (int) (Math.sin(petAnimTicks * 0.6f) * 8);
-                int oy = (int) (Math.cos(petAnimTicks * 0.6f) * 2);
-                g.drawCenteredString(this.font, "§d♥ §e✋", iconX + ox, iconY - 12 + oy, 0xFFFFFF);
+                g.drawCenteredString(this.font, "§d♥ §e✋", left + 140 + (int) (Math.sin(petAnimTicks * 0.6f) * 8), top + 84 + (int) (Math.cos(petAnimTicks * 0.6f) * 2), 0xFFFFFF);
             }
+        } else {
+            g.drawString(this.font, "Боря сам найдёт ресурсы и построит:", left + 20, top + 40, 0xCCCCCC);
         }
     }
 
     @Override
-    public boolean isPauseScreen() {
-        return false;
-    }
+    public boolean isPauseScreen() { return false; }
 }

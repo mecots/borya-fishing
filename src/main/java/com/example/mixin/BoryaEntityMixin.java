@@ -2,6 +2,7 @@ package com.example.mixin;
 
 import com.example.BoryaCompanionAccess;
 import com.example.fishing.BoryaBobber;
+import com.example.building.BoryaBuilder;
 import com.example.fishing.BoryaCompanionData;
 import com.example.network.BoryaPackets;
 import net.donila.friend.entity.BoryaEntity;
@@ -42,6 +43,7 @@ public abstract class BoryaEntityMixin implements BoryaCompanionAccess {
     @Unique private int boryaFishing$walkTimeout = 0;
     @Unique private ItemStack boryaFishing$prevHandItem = ItemStack.EMPTY;
     @Unique private final BoryaBobber boryaFishing$bobber = new BoryaBobber();
+    @Unique private final BoryaBuilder boryaFishing$builder = new BoryaBuilder();
 
     @Override
     public BoryaCompanionData boryaFishing$getData() {
@@ -76,6 +78,7 @@ public abstract class BoryaEntityMixin implements BoryaCompanionAccess {
     private void onTick(CallbackInfo ci) {
         BoryaEntity self = (BoryaEntity) (Object) this;
         if (self.level().isClientSide) return;
+        boryaFishing$builder.tick(self);
 
         if (boryaFishing$data.fishingState == BoryaCompanionData.FishingState.WAITING) {
             if (boryaFishing$targetWater == null) {
@@ -388,5 +391,20 @@ public abstract class BoryaEntityMixin implements BoryaCompanionAccess {
             ServerPlayNetworking.send(player, new BoryaPackets.SyncPayload(self.getId(), boryaFishing$data, false));
             ServerPlayNetworking.send(player, new BoryaPackets.FeedbackPayload(self.getId(), false, msg));
         }
+    }
+
+    @Override
+    public void boryaFishing$buildFarm(ServerPlayer player) {
+        boryaFishing$builder.start((BoryaEntity) (Object) this, BoryaBuilder.Project.FARM);
+    }
+
+    @Override
+    public void boryaFishing$buildHouse(ServerPlayer player) {
+        boryaFishing$builder.start((BoryaEntity) (Object) this, BoryaBuilder.Project.HOUSE);
+    }
+
+    @Override
+    public void boryaFishing$stopBuild(ServerPlayer player) {
+        boryaFishing$builder.stop((BoryaEntity) (Object) this, true);
     }
 }
