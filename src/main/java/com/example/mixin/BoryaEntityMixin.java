@@ -1,6 +1,7 @@
 package com.example.mixin;
 
 import com.example.BoryaCompanionAccess;
+import com.example.fishing.BoryaBobber;
 import com.example.fishing.BoryaCompanionData;
 import com.example.network.BoryaPackets;
 import net.donila.friend.entity.BoryaEntity;
@@ -37,8 +38,10 @@ public abstract class BoryaEntityMixin implements BoryaCompanionAccess {
     @Unique private int boryaFishing$activeFisherId = -1;
     @Unique private BlockPos boryaFishing$targetWater = null;
     @Unique private BlockPos boryaFishing$targetShore = null;
+                    boryaFishing$bobber.cast(self);
     @Unique private int boryaFishing$walkTimeout = 0;
     @Unique private ItemStack boryaFishing$prevHandItem = ItemStack.EMPTY;
+    @Unique private final BoryaBobber boryaFishing$bobber = new BoryaBobber();
 
     @Override
     public BoryaCompanionData boryaFishing$getData() {
@@ -78,6 +81,7 @@ public abstract class BoryaEntityMixin implements BoryaCompanionAccess {
             if (boryaFishing$targetWater == null) {
                 boryaFishing$data.fishingState = BoryaCompanionData.FishingState.IDLE;
                 boryaFishing$restoreHand(self);
+        boryaFishing$bobber.remove();
                 return;
             }
 
@@ -98,7 +102,9 @@ public abstract class BoryaEntityMixin implements BoryaCompanionAccess {
                         boryaFishing$data.fishingState = BoryaCompanionData.FishingState.IDLE;
                         boryaFishing$targetWater = null;
                         boryaFishing$targetShore = null;
+                    boryaFishing$bobber.cast(self);
                         boryaFishing$restoreHand(self);
+        boryaFishing$bobber.remove();
                         self.bubble().сказать("Не могу дойти до воды!");
                         boryaFishing$syncFisher(self, "Боря не смог дойти до воды.");
                         return;
@@ -108,11 +114,13 @@ public abstract class BoryaEntityMixin implements BoryaCompanionAccess {
                     self.getLookControl().setLookAt(boryaFishing$targetWater.getX() + 0.5, boryaFishing$targetWater.getY(), boryaFishing$targetWater.getZ() + 0.5);
                     self.swing(InteractionHand.MAIN_HAND);
                     boryaFishing$targetShore = null;
+                    boryaFishing$bobber.cast(self);
                 }
             }
 
             self.getLookControl().setLookAt(boryaFishing$targetWater.getX() + 0.5, boryaFishing$targetWater.getY(), boryaFishing$targetWater.getZ() + 0.5);
 
+            boryaFishing$bobber.tick(self, boryaFishing$targetWater, boryaFishing$biteWaitTicks);
             if (--boryaFishing$biteWaitTicks <= 0) {
                 boryaFishing$catchFish(self);
                 int reduction = boryaFishing$data.baitLevel * 10;
@@ -265,7 +273,9 @@ public abstract class BoryaEntityMixin implements BoryaCompanionAccess {
         boryaFishing$data.fishingState = BoryaCompanionData.FishingState.IDLE;
         boryaFishing$targetWater = null;
         boryaFishing$targetShore = null;
+                    boryaFishing$bobber.cast(self);
         boryaFishing$restoreHand(self);
+        boryaFishing$bobber.remove();
 
         int given = 0;
         for (BoryaCompanionData.FishType type : BoryaCompanionData.FishType.values()) {
