@@ -117,7 +117,13 @@ public class BoryaPackets {
                         case CHAT -> access.boryaFishing$chat(player);
                         case BUILD_FARM -> access.boryaFishing$buildFarm(player);
                         case BUILD_HOUSE -> access.boryaFishing$buildHouse(player);
-                        case STOP_BUILD, GO_NETHER_PORTAL, GO_END_PORTAL, STOP_PORTAL, BREED_COWS, BREED_CHICKENS, STOP_HUSBANDRY -> access.boryaFishing$stopBuild(player);
+                        case STOP_BUILD -> access.boryaFishing$stopBuild(player);
+                        case GO_NETHER_PORTAL -> com.example.BoryaPortals.goToPortal(borya, false);
+                        case GO_END_PORTAL -> com.example.BoryaPortals.goToPortal(borya, true);
+                        case STOP_PORTAL -> com.example.BoryaPortals.stopPortal(borya);
+                        case BREED_COWS -> com.example.BoryaHusbandry.startBreeding(borya, player, true);
+                        case BREED_CHICKENS -> com.example.BoryaHusbandry.startBreeding(borya, player, false);
+                        case STOP_HUSBANDRY -> com.example.BoryaHusbandry.stop(borya);
                     }
                 }
             });
