@@ -39,7 +39,6 @@ public abstract class BoryaEntityMixin implements BoryaCompanionAccess {
     @Unique private int boryaFishing$activeFisherId = -1;
     @Unique private BlockPos boryaFishing$targetWater = null;
     @Unique private BlockPos boryaFishing$targetShore = null;
-                    boryaFishing$bobber.cast(self);
     @Unique private int boryaFishing$walkTimeout = 0;
     @Unique private ItemStack boryaFishing$prevHandItem = ItemStack.EMPTY;
     @Unique private final BoryaBobber boryaFishing$bobber = new BoryaBobber();
