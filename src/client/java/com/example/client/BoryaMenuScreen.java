@@ -222,3 +222,19 @@ public class BoryaMenuScreen extends Screen {
 
 
 
+ 96;
+            g.drawCenteredString(this.font, "[ БОРЯ ]", iconX, iconY, 0xFFFFFF);
+
+            if (petAnimTicks > 0) {
+                int ox = (int) (Math.sin(petAnimTicks * 0.6f) * 8);
+                int oy = (int) (Math.cos(petAnimTicks * 0.6f) * 2);
+                g.drawCenteredString(this.font, "§d♥ §e✋", iconX + ox, iconY - 12 + oy, 0xFFFFFF);
+            }
+        }
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+}
