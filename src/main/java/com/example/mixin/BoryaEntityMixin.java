@@ -14,13 +14,13 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.block.Blocks;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -51,7 +51,6 @@ public abstract class BoryaEntityMixin implements BoryaCompanionAccess {
         BoryaEntity self = (BoryaEntity) (Object) this;
         ItemStack stack = player.getItemInHand(hand);
 
-        // Даём удочку Боре (ПКМ удочкой по Боре)
         if (!boryaFishing$data.hasRod && stack.is(Items.FISHING_ROD)) {
             if (!self.level().isClientSide) {
                 boryaFishing$data.hasRod = true;
@@ -63,7 +62,6 @@ public abstract class BoryaEntityMixin implements BoryaCompanionAccess {
             return;
         }
 
-        // Погладить рукой (Shift + ПКМ пустой рукой по Боре)
         if (player.isShiftKeyDown() && stack.isEmpty()) {
             if (!self.level().isClientSide && player instanceof ServerPlayer sp) {
                 boryaFishing$pet(sp);
@@ -77,18 +75,34 @@ public abstract class BoryaEntityMixin implements BoryaCompanionAccess {
         if (self.level().isClientSide) return;
 
         if (boryaFishing$data.fishingState == BoryaCompanionData.FishingState.WAITING) {
-            if (boryaFishing$targetShore != null && boryaFishing$targetWater != null) {
+            if (boryaFishing$targetWater == null) {
+                boryaFishing$data.fishingState = BoryaCompanionData.FishingState.IDLE;
+                boryaFishing$restoreHand(self);
+                return;
+            }
+
+            if (boryaFishing$targetShore != null) {
                 double distSq = self.blockPosition().distSqr(boryaFishing$targetShore);
-                if (distSq > 4.5 && boryaFishing$walkTimeout > 0) {
-                    boryaFishing$walkTimeout--;
-                    // Постоянно ведём к берегу, чтобы обычный ИИ не сбивал путь
-                    self.getNavigation().moveTo(
-                            boryaFishing$targetShore.getX() + 0.5,
-                            boryaFishing$targetShore.getY(),
-                            boryaFishing$targetShore.getZ() + 0.5,
-                            1.15D
-                    );
-                    return;
+                if (distSq > 6.25) {
+                    if (boryaFishing$walkTimeout-- > 0) {
+                        self.getNavigation().moveTo(
+                                boryaFishing$targetShore.getX() + 0.5,
+                                boryaFishing$targetShore.getY(),
+                                boryaFishing$targetShore.getZ() + 0.5,
+                                1.15D
+                        );
+                        return;
+                    } else {
+                        // Не смог дойти до воды — отменяем, не ловим с воздуха
+                        self.getNavigation().stop();
+                        boryaFishing$data.fishingState = BoryaCompanionData.FishingState.IDLE;
+                        boryaFishing$targetWater = null;
+                        boryaFishing$targetShore = null;
+                        boryaFishing$restoreHand(self);
+                        self.bubble().сказать("Не могу дойти до воды!");
+                        boryaFishing$syncFisher(self, "Боря не смог дойти до воды.");
+                        return;
+                    }
                 } else {
                     self.getNavigation().stop();
                     self.getLookControl().setLookAt(boryaFishing$targetWater.getX() + 0.5, boryaFishing$targetWater.getY(), boryaFishing$targetWater.getZ() + 0.5);
@@ -97,9 +111,7 @@ public abstract class BoryaEntityMixin implements BoryaCompanionAccess {
                 }
             }
 
-            if (boryaFishing$targetWater != null) {
-                self.getLookControl().setLookAt(boryaFishing$targetWater.getX() + 0.5, boryaFishing$targetWater.getY(), boryaFishing$targetWater.getZ() + 0.5);
-            }
+            self.getLookControl().setLookAt(boryaFishing$targetWater.getX() + 0.5, boryaFishing$targetWater.getY(), boryaFishing$targetWater.getZ() + 0.5);
 
             if (--boryaFishing$biteWaitTicks <= 0) {
                 boryaFishing$catchFish(self);
@@ -134,7 +146,6 @@ public abstract class BoryaEntityMixin implements BoryaCompanionAccess {
         }
         self.level().playSound(null, self.blockPosition(), SoundEvents.FISHING_BOBBER_SPLASH, SoundSource.NEUTRAL, 0.8f, 1.2f);
 
-        // Реакция на улов, когда игрок рядом
         Player nearest = self.level().getNearestPlayer(self, 14.0);
         if (nearest != null) {
             self.bubble().сказать(caught.rare
@@ -151,17 +162,18 @@ public abstract class BoryaEntityMixin implements BoryaCompanionAccess {
         BlockPos bestShore = null;
         double bestDist = Double.MAX_VALUE;
 
-        for (int dx = -36; dx <= 36; dx++) {
-            for (int dz = -36; dz <= 36; dz++) {
+        for (int dx = -40; dx <= 40; dx++) {
+            for (int dz = -40; dz <= 40; dz++) {
                 for (int dy = -6; dy <= 6; dy++) {
                     BlockPos water = origin.offset(dx, dy, dz);
-                    if (self.level().getBlockState(water).is(Blocks.WATER) && self.level().getBlockState(water.above()).isAir()) {
+                    if (self.level().getFluidState(water).is(FluidTags.WATER)
+                            && self.level().getBlockState(water.above()).getCollisionShape(self.level(), water.above()).isEmpty()) {
                         for (Direction dir : Direction.Plane.HORIZONTAL) {
                             BlockPos shore = water.relative(dir).above();
-                            if (!self.level().getBlockState(shore.below()).isAir()
-                                    && !self.level().getBlockState(shore.below()).is(Blocks.WATER)
-                                    && self.level().getBlockState(shore).isAir()
-                                    && self.level().getBlockState(shore.above()).isAir()) {
+                            if (!self.level().getBlockState(shore.below()).getCollisionShape(self.level(), shore.below()).isEmpty()
+                                    && !self.level().getFluidState(shore.below()).is(FluidTags.WATER)
+                                    && self.level().getBlockState(shore).getCollisionShape(self.level(), shore).isEmpty()
+                                    && self.level().getBlockState(shore.above()).getCollisionShape(self.level(), shore.above()).isEmpty()) {
                                 double d = origin.distSqr(shore);
                                 if (d < bestDist) {
                                     bestDist = d;
@@ -201,19 +213,20 @@ public abstract class BoryaEntityMixin implements BoryaCompanionAccess {
         if (!boryaFishing$data.hasRod || boryaFishing$data.fishingState != BoryaCompanionData.FishingState.IDLE) return;
         BoryaEntity self = (BoryaEntity) (Object) this;
 
+        boryaFishing$findNearestWaterAndShore(self);
+        if (boryaFishing$targetShore == null || boryaFishing$targetWater == null) {
+            self.bubble().сказать("Рядом нет воды или реки!");
+            ServerPlayNetworking.send(player, new BoryaPackets.FeedbackPayload(self.getId(), false, "Рядом нет воды!"));
+            return;
+        }
+
         boryaFishing$activeFisherId = player.getId();
         boryaFishing$data.fishingState = BoryaCompanionData.FishingState.WAITING;
         boryaFishing$prevHandItem = self.getMainHandItem().copy();
         self.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.FISHING_ROD));
-
-        boryaFishing$findNearestWaterAndShore(self);
-        if (boryaFishing$targetShore != null) {
-            boryaFishing$walkTimeout = 200; // до 10 секунд пути
-            self.getNavigation().moveTo(boryaFishing$targetShore.getX() + 0.5, boryaFishing$targetShore.getY(), boryaFishing$targetShore.getZ() + 0.5, 1.15D);
-            self.bubble().сказать("Иду к реке порыбачить!");
-        } else {
-            self.bubble().сказать("Воды рядом нет, закину здесь!");
-        }
+        boryaFishing$walkTimeout = 240; // до 12 секунд пути
+        self.getNavigation().moveTo(boryaFishing$targetShore.getX() + 0.5, boryaFishing$targetShore.getY(), boryaFishing$targetShore.getZ() + 0.5, 1.15D);
+        self.bubble().сказать("Иду к реке порыбачить!");
 
         int reduction = boryaFishing$data.baitLevel * 10;
         boryaFishing$biteWaitTicks = Math.max(30, 80 - reduction);
