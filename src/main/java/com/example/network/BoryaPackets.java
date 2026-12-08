@@ -100,7 +100,7 @@ public class BoryaPackets {
             ServerPlayer player = context.player();
             context.server().execute(() -> {
                 if (player.level().getEntity(payload.entityId) instanceof BoryaEntity borya && borya instanceof BoryaCompanionAccess access) {
-                    if (payload.action != Action.TELL_LOCATION && player.distanceToSqr(borya) > 64.0) return;
+                    if (payload.action != ActionPayload.Action.TELL_LOCATION && player.distanceToSqr(borya) > 64.0) return;
                     switch (payload.action) {
                         case CAST_ROD -> access.boryaFishing$castRod(player);
                         case REEL_IN -> access.boryaFishing$reelIn(player);
