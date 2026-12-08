@@ -23,6 +23,7 @@ public class Mcfriend100 implements ModInitializer {
 
  		LOGGER.info("Hello Fabric world!");
 		com.example.network.BoryaPackets.registerCommon();
+		com.example.BoryaPortals.register();
 	
 	}
 
