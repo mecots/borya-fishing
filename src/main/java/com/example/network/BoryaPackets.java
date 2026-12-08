@@ -48,7 +48,7 @@ public class BoryaPackets {
 
     public record ActionPayload(int entityId, Action action, int extraOrdinal) implements CustomPacketPayload {
         public enum Action {
-            CAST_ROD, REEL_IN, SELL_ALL_FISH, GIVE_FISH_TO_PLAYER, BUY_UPGRADE, PET, FEED_FISH, CHAT, BUILD_FARM, BUILD_HOUSE, STOP_BUILD, GO_NETHER_PORTAL, GO_END_PORTAL, STOP_PORTAL, BREED_COWS, BREED_CHICKENS, STOP_HUSBANDRY
+            CAST_ROD, REEL_IN, SELL_ALL_FISH, GIVE_FISH_TO_PLAYER, BUY_UPGRADE, PET, FEED_FISH, CHAT, BUILD_FARM, BUILD_HOUSE, STOP_BUILD, GO_NETHER_PORTAL, GO_END_PORTAL, STOP_PORTAL, BREED_COWS, BREED_CHICKENS, STOP_HUSBANDRY, TELL_LOCATION
         }
 
         public static final Type<ActionPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("mcfriend-100", "borya_action"));
@@ -84,7 +84,7 @@ public class BoryaPackets {
             context.server().execute(() -> {
                 BoryaEntity nearest = player.level().getEntitiesOfClass(
                         BoryaEntity.class,
-                        player.getBoundingBox().inflate(12.0),
+                        player.getBoundingBox().inflate(256.0),
                         b -> true
                 ).stream().min(Comparator.comparingDouble(b -> b.distanceToSqr(player))).orElse(null);
 
@@ -100,7 +100,7 @@ public class BoryaPackets {
             ServerPlayer player = context.player();
             context.server().execute(() -> {
                 if (player.level().getEntity(payload.entityId) instanceof BoryaEntity borya && borya instanceof BoryaCompanionAccess access) {
-                    if (player.distanceToSqr(borya) > 64.0) return;
+                    if (payload.action != Action.TELL_LOCATION && player.distanceToSqr(borya) > 64.0) return;
                     switch (payload.action) {
                         case CAST_ROD -> access.boryaFishing$castRod(player);
                         case REEL_IN -> access.boryaFishing$reelIn(player);
@@ -123,7 +123,7 @@ public class BoryaPackets {
                         case STOP_PORTAL -> com.example.BoryaPortals.stopPortal(borya);
                         case BREED_COWS -> com.example.BoryaHusbandry.startBreeding(borya, player, true);
                         case BREED_CHICKENS -> com.example.BoryaHusbandry.startBreeding(borya, player, false);
-                        case STOP_HUSBANDRY -> com.example.BoryaHusbandry.stop(borya);
+                        case STOP_HUSBANDRY, TELL_LOCATION -> com.example.BoryaHusbandry.stop(borya);
                     }
                 }
             });

@@ -96,7 +96,8 @@ public class BoryaMenuScreen extends Screen {
     private void initPortals(int left, int top) {
         addRenderableWidget(Button.builder(Component.literal("Иди в портал Ада"), b -> { ClientPlayNetworking.send(new BoryaPackets.ActionPayload(entityId, BoryaPackets.ActionPayload.Action.GO_NETHER_PORTAL, 0)); this.onClose(); }).bounds(left + 20, top + 56, 240, 22).build());
         addRenderableWidget(Button.builder(Component.literal("Иди в Эндер портал"), b -> { ClientPlayNetworking.send(new BoryaPackets.ActionPayload(entityId, BoryaPackets.ActionPayload.Action.GO_END_PORTAL, 0)); this.onClose(); }).bounds(left + 20, top + 86, 240, 22).build());
-        addRenderableWidget(Button.builder(Component.literal("Остановить"), b -> { ClientPlayNetworking.send(new BoryaPackets.ActionPayload(entityId, BoryaPackets.ActionPayload.Action.STOP_PORTAL, 0)); this.onClose(); }).bounds(left + 20, top + 124, 240, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Остановить"), b -> { ClientPlayNetworking.send(new BoryaPackets.ActionPayload(entityId, BoryaPackets.ActionPayload.Action.STOP_PORTAL, 0)); this.onClose(); }).bounds(left + 20, top + 120, 240, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Сказать местоположение"), b -> { ClientPlayNetworking.send(new BoryaPackets.ActionPayload(entityId, BoryaPackets.ActionPayload.Action.TELL_LOCATION, 0)); this.onClose(); }).bounds(left + 20, top + 146, 240, 20).build());
     }
 
     private void initBuild(int left, int top) {
@@ -113,7 +114,8 @@ public class BoryaMenuScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal("Остановить стройку"), b -> {
             ClientPlayNetworking.send(new BoryaPackets.ActionPayload(entityId, BoryaPackets.ActionPayload.Action.STOP_BUILD, 0));
             this.onClose();
-        }).bounds(left + 20, top + 124, 240, 20).build());
+        }).bounds(left + 20, top + 120, 240, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Сказать местоположение"), b -> { ClientPlayNetworking.send(new BoryaPackets.ActionPayload(entityId, BoryaPackets.ActionPayload.Action.TELL_LOCATION, 0)); this.onClose(); }).bounds(left + 20, top + 146, 240, 20).build());
     }
 
     private void initFishingAction(int left, int top) {
