@@ -20,7 +20,12 @@ public class Mcfriend100Client implements ClientModInitializer {
 				"category.mcfriend-100"
 		));
 
+		KeyMapping openHusbandry = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.mcfriend-100.husbandry", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, "category.mcfriend-100"));
+
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			while (openHusbandry.consumeClick()) {
+				if (client.player != null && client.screen == null) client.setScreen(new BoryaHusbandryScreen());
+			}
 			while (openBoryaMenu.consumeClick()) {
 				if (client.player != null && client.screen == null) {
 					ClientPlayNetworking.send(new BoryaPackets.OpenMenuPayload());

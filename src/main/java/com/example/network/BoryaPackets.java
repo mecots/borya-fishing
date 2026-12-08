@@ -48,7 +48,7 @@ public class BoryaPackets {
 
     public record ActionPayload(int entityId, Action action, int extraOrdinal) implements CustomPacketPayload {
         public enum Action {
-            CAST_ROD, REEL_IN, SELL_ALL_FISH, GIVE_FISH_TO_PLAYER, BUY_UPGRADE, PET, FEED_FISH, CHAT, BUILD_FARM, BUILD_HOUSE, STOP_BUILD, GO_NETHER_PORTAL, GO_END_PORTAL, STOP_PORTAL
+            CAST_ROD, REEL_IN, SELL_ALL_FISH, GIVE_FISH_TO_PLAYER, BUY_UPGRADE, PET, FEED_FISH, CHAT, BUILD_FARM, BUILD_HOUSE, STOP_BUILD, GO_NETHER_PORTAL, GO_END_PORTAL, STOP_PORTAL, BREED_COWS, BREED_CHICKENS, STOP_HUSBANDRY
         }
 
         public static final Type<ActionPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("mcfriend-100", "borya_action"));
@@ -117,7 +117,7 @@ public class BoryaPackets {
                         case CHAT -> access.boryaFishing$chat(player);
                         case BUILD_FARM -> access.boryaFishing$buildFarm(player);
                         case BUILD_HOUSE -> access.boryaFishing$buildHouse(player);
-                        case STOP_BUILD, GO_NETHER_PORTAL, GO_END_PORTAL, STOP_PORTAL -> access.boryaFishing$stopBuild(player);
+                        case STOP_BUILD, GO_NETHER_PORTAL, GO_END_PORTAL, STOP_PORTAL, BREED_COWS, BREED_CHICKENS, STOP_HUSBANDRY -> access.boryaFishing$stopBuild(player);
                     }
                 }
             });
