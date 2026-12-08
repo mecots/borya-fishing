@@ -11,7 +11,7 @@ import net.minecraft.util.Mth;
 
 public class BoryaMenuScreen extends Screen {
 
-    private enum MainTab { FISHING, FRIENDSHIP, BUILD }
+    private enum MainTab { FISHING, FRIENDSHIP, BUILD, PORTALS }
     private enum FishingSubTab { ACTION, UPGRADES }
 
     private final int entityId;
@@ -59,17 +59,19 @@ public class BoryaMenuScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal("Рыбалка"), b -> {
             mainTab = MainTab.FISHING;
             rebuildWidgets();
-        }).bounds(left + 10, top + 8, 84, 20).build()).active = (mainTab != MainTab.FISHING);
+        }).bounds(left + 10, top + 8, 62, 20).build()).active = (mainTab != MainTab.FISHING);
 
         addRenderableWidget(Button.builder(Component.literal("Дружба"), b -> {
             mainTab = MainTab.FRIENDSHIP;
             rebuildWidgets();
-        }).bounds(left + 98, top + 8, 84, 20).build()).active = (mainTab != MainTab.FRIENDSHIP);
+        }).bounds(left + 76, top + 8, 62, 20).build()).active = (mainTab != MainTab.FRIENDSHIP);
 
         addRenderableWidget(Button.builder(Component.literal("Стройка"), b -> {
             mainTab = MainTab.BUILD;
             rebuildWidgets();
-        }).bounds(left + 186, top + 8, 84, 20).build()).active = (mainTab != MainTab.BUILD);
+        }).bounds(left + 142, top + 8, 62, 20).build()).active = (mainTab != MainTab.BUILD);
+
+        addRenderableWidget(Button.builder(Component.literal("Порталы"), b -> { mainTab = MainTab.PORTALS; rebuildWidgets(); }).bounds(left + 208, top + 8, 62, 20).build()).active = (mainTab != MainTab.PORTALS);
 
         if (mainTab == MainTab.FISHING) {
             addRenderableWidget(Button.builder(Component.literal("Действие"), b -> {
@@ -87,8 +89,14 @@ public class BoryaMenuScreen extends Screen {
         } else if (mainTab == MainTab.FRIENDSHIP) {
             initFriendship(left, top);
         } else {
-            initBuild(left, top);
+            if (mainTab == MainTab.BUILD) initBuild(left, top); else initPortals(left, top);
         }
+    }
+
+    private void initPortals(int left, int top) {
+        addRenderableWidget(Button.builder(Component.literal("Иди в портал Ада"), b -> { ClientPlayNetworking.send(new BoryaPackets.ActionPayload(entityId, BoryaPackets.ActionPayload.Action.GO_NETHER_PORTAL, 0)); this.onClose(); }).bounds(left + 20, top + 56, 240, 22).build());
+        addRenderableWidget(Button.builder(Component.literal("Иди в Эндер портал"), b -> { ClientPlayNetworking.send(new BoryaPackets.ActionPayload(entityId, BoryaPackets.ActionPayload.Action.GO_END_PORTAL, 0)); this.onClose(); }).bounds(left + 20, top + 86, 240, 22).build());
+        addRenderableWidget(Button.builder(Component.literal("Остановить"), b -> { ClientPlayNetworking.send(new BoryaPackets.ActionPayload(entityId, BoryaPackets.ActionPayload.Action.STOP_PORTAL, 0)); this.onClose(); }).bounds(left + 20, top + 124, 240, 20).build());
     }
 
     private void initBuild(int left, int top) {
