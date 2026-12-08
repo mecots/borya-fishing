@@ -6,51 +6,182 @@ import com.example.network.BoryaPackets;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.talk.Sounds;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(BoryaEntity.class)
 public abstract class BoryaEntityMixin implements BoryaCompanionAccess {
 
     @Unique private final BoryaCompanionData boryaFishing$data = new BoryaCompanionData();
     @Unique private int boryaFishing$biteWaitTicks = 0;
-    @Unique private int boryaFishing$biteWindowTicks = 0;
     @Unique private long boryaFishing$lastPetTick = -100L;
     @Unique private int boryaFishing$activeFisherId = -1;
+    @Unique private BlockPos boryaFishing$targetWater = null;
+    @Unique private BlockPos boryaFishing$targetShore = null;
+    @Unique private int boryaFishing$walkTimeout = 0;
+    @Unique private ItemStack boryaFishing$prevHandItem = ItemStack.EMPTY;
 
     @Override
     public BoryaCompanionData boryaFishing$getData() {
         return boryaFishing$data;
     }
 
+    @Inject(method = "mobInteract", at = @At("HEAD"), cancellable = true)
+    private void onInteract(Player player, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
+        if (hand != InteractionHand.MAIN_HAND) return;
+        BoryaEntity self = (BoryaEntity) (Object) this;
+        ItemStack stack = player.getItemInHand(hand);
+
+        // Даём удочку Боре (ПКМ удочкой по Боре)
+        if (!boryaFishing$data.hasRod && stack.is(Items.FISHING_ROD)) {
+            if (!self.level().isClientSide) {
+                boryaFishing$data.hasRod = true;
+                if (!player.isCreative()) stack.shrink(1);
+                self.bubble().сказать("О, удочка! Теперь можно рыбачить!");
+                self.level().playSound(null, self.blockPosition(), SoundEvents.ITEM_PICKUP, SoundSource.NEUTRAL, 0.8f, 1.1f);
+            }
+            cir.setReturnValue(InteractionResult.sidedSuccess(self.level().isClientSide));
+            return;
+        }
+
+        // Погладить рукой (Shift + ПКМ пустой рукой по Боре)
+        if (player.isShiftKeyDown() && stack.isEmpty()) {
+            if (!self.level().isClientSide && player instanceof ServerPlayer sp) {
+                boryaFishing$pet(sp);
+            }
+            cir.setReturnValue(InteractionResult.sidedSuccess(self.level().isClientSide));
+        }
+    }
     @Inject(method = "tick", at = @At("TAIL"))
     private void onTick(CallbackInfo ci) {
         BoryaEntity self = (BoryaEntity) (Object) this;
         if (self.level().isClientSide) return;
 
         if (boryaFishing$data.fishingState == BoryaCompanionData.FishingState.WAITING) {
-            if (--boryaFishing$biteWaitTicks <= 0) {
-                boryaFishing$data.fishingState = BoryaCompanionData.FishingState.BITING;
-                boryaFishing$biteWindowTicks = 50;
-                self.level().playSound(null, self.blockPosition(), SoundEvents.FISHING_BOBBER_SPLASH, SoundSource.NEUTRAL, 0.8f, 1.2f);
-                boryaFishing$syncFisher(self, "Клюёт! Жми «Подсечь»!");
+            if (boryaFishing$targetShore != null && boryaFishing$targetWater != null) {
+                double distSq = self.blockPosition().distSqr(boryaFishing$targetShore);
+                if (distSq > 4.5 && boryaFishing$walkTimeout > 0) {
+                    boryaFishing$walkTimeout--;
+                    // Постоянно ведём к берегу, чтобы обычный ИИ не сбивал путь
+                    self.getNavigation().moveTo(
+                            boryaFishing$targetShore.getX() + 0.5,
+                            boryaFishing$targetShore.getY(),
+                            boryaFishing$targetShore.getZ() + 0.5,
+                            1.15D
+                    );
+                    return;
+                } else {
+                    self.getNavigation().stop();
+                    self.getLookControl().setLookAt(boryaFishing$targetWater.getX() + 0.5, boryaFishing$targetWater.getY(), boryaFishing$targetWater.getZ() + 0.5);
+                    self.swing(InteractionHand.MAIN_HAND);
+                    boryaFishing$targetShore = null;
+                }
             }
-        } else if (boryaFishing$data.fishingState == BoryaCompanionData.FishingState.BITING) {
-            if (--boryaFishing$biteWindowTicks <= 0) {
-                boryaFishing$data.fishingState = BoryaCompanionData.FishingState.IDLE;
-                boryaFishing$syncFisher(self, "Рыба сорвалась! Попробуй снова.");
+
+            if (boryaFishing$targetWater != null) {
+                self.getLookControl().setLookAt(boryaFishing$targetWater.getX() + 0.5, boryaFishing$targetWater.getY(), boryaFishing$targetWater.getZ() + 0.5);
+            }
+
+            if (--boryaFishing$biteWaitTicks <= 0) {
+                boryaFishing$catchFish(self);
+                int reduction = boryaFishing$data.baitLevel * 10;
+                int minTicks = Math.max(30, 80 - reduction);
+                int maxTicks = Math.max(50, 140 - reduction);
+                boryaFishing$biteWaitTicks = minTicks + self.getRandom().nextInt(maxTicks - minTicks + 1);
             }
         }
+    }
+
+    @Unique
+    private void boryaFishing$catchFish(BoryaEntity self) {
+        self.swing(InteractionHand.MAIN_HAND);
+        float rareChance = 0.05f + (boryaFishing$data.rodLevel * 0.04f) + boryaFishing$data.getFriendshipLuckBonus();
+        BoryaCompanionData.FishType caught;
+        if (self.getRandom().nextFloat() < rareChance) {
+            caught = BoryaCompanionData.FishType.GOLDEN_CRUCIAN;
+        } else {
+            BoryaCompanionData.FishType[] common = {
+                    BoryaCompanionData.FishType.CARP,
+                    BoryaCompanionData.FishType.PERCH,
+                    BoryaCompanionData.FishType.PIKE
+            };
+            caught = common[self.getRandom().nextInt(common.length)];
+        }
+        int amount = (self.getRandom().nextFloat() < boryaFishing$data.gearLevel * 0.10f) ? 2 : 1;
+        boryaFishing$data.caughtFish.merge(caught, amount, Integer::sum);
+
+        if (self.level() instanceof ServerLevel sl && boryaFishing$targetWater != null) {
+            sl.sendParticles(ParticleTypes.SPLASH, boryaFishing$targetWater.getX() + 0.5, boryaFishing$targetWater.getY() + 1.0, boryaFishing$targetWater.getZ() + 0.5, 10, 0.25, 0.2, 0.25, 0.1);
+        }
+        self.level().playSound(null, self.blockPosition(), SoundEvents.FISHING_BOBBER_SPLASH, SoundSource.NEUTRAL, 0.8f, 1.2f);
+
+        // Реакция на улов, когда игрок рядом
+        Player nearest = self.level().getNearestPlayer(self, 14.0);
+        if (nearest != null) {
+            self.bubble().сказать(caught.rare
+                    ? "Ого! Поймал редкого: " + caught.displayName + "!"
+                    : "Клюнуло! Поймал: " + caught.displayName + " x" + amount + "!");
+        }
+        boryaFishing$syncFisher(self, "Поймано: " + caught.displayName + " x" + amount);
+    }
+
+    @Unique
+    private void boryaFishing$findNearestWaterAndShore(BoryaEntity self) {
+        BlockPos origin = self.blockPosition();
+        BlockPos bestWater = null;
+        BlockPos bestShore = null;
+        double bestDist = Double.MAX_VALUE;
+
+        for (int dx = -36; dx <= 36; dx++) {
+            for (int dz = -36; dz <= 36; dz++) {
+                for (int dy = -6; dy <= 6; dy++) {
+                    BlockPos water = origin.offset(dx, dy, dz);
+                    if (self.level().getBlockState(water).is(Blocks.WATER) && self.level().getBlockState(water.above()).isAir()) {
+                        for (Direction dir : Direction.Plane.HORIZONTAL) {
+                            BlockPos shore = water.relative(dir).above();
+                            if (!self.level().getBlockState(shore.below()).isAir()
+                                    && !self.level().getBlockState(shore.below()).is(Blocks.WATER)
+                                    && self.level().getBlockState(shore).isAir()
+                                    && self.level().getBlockState(shore.above()).isAir()) {
+                                double d = origin.distSqr(shore);
+                                if (d < bestDist) {
+                                    bestDist = d;
+                                    bestWater = water;
+                                    bestShore = shore;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        boryaFishing$targetWater = bestWater;
+        boryaFishing$targetShore = bestShore;
+    }
+
+    @Unique
+    private void boryaFishing$restoreHand(BoryaEntity self) {
+        self.setItemSlot(EquipmentSlot.MAINHAND, boryaFishing$prevHandItem.copy());
+        boryaFishing$prevHandItem = ItemStack.EMPTY;
     }
 
     @Inject(method = "addAdditionalSaveData", at = @At("TAIL"))
@@ -67,55 +198,31 @@ public abstract class BoryaEntityMixin implements BoryaCompanionAccess {
 
     @Override
     public void boryaFishing$castRod(ServerPlayer player) {
-        if (boryaFishing$data.fishingState != BoryaCompanionData.FishingState.IDLE) return;
+        if (!boryaFishing$data.hasRod || boryaFishing$data.fishingState != BoryaCompanionData.FishingState.IDLE) return;
         BoryaEntity self = (BoryaEntity) (Object) this;
 
         boryaFishing$activeFisherId = player.getId();
         boryaFishing$data.fishingState = BoryaCompanionData.FishingState.WAITING;
+        boryaFishing$prevHandItem = self.getMainHandItem().copy();
+        self.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.FISHING_ROD));
+
+        boryaFishing$findNearestWaterAndShore(self);
+        if (boryaFishing$targetShore != null) {
+            boryaFishing$walkTimeout = 200; // до 10 секунд пути
+            self.getNavigation().moveTo(boryaFishing$targetShore.getX() + 0.5, boryaFishing$targetShore.getY(), boryaFishing$targetShore.getZ() + 0.5, 1.15D);
+            self.bubble().сказать("Иду к реке порыбачить!");
+        } else {
+            self.bubble().сказать("Воды рядом нет, закину здесь!");
+        }
 
         int reduction = boryaFishing$data.baitLevel * 10;
-        int minTicks = Math.max(20, 60 - reduction);
-        int maxTicks = Math.max(40, 120 - reduction);
-        boryaFishing$biteWaitTicks = minTicks + self.getRandom().nextInt(maxTicks - minTicks + 1);
-
-        self.level().playSound(null, self.blockPosition(), SoundEvents.FISHING_BOBBER_THROW, SoundSource.NEUTRAL, 0.7f, 1.0f);
+        boryaFishing$biteWaitTicks = Math.max(30, 80 - reduction);
         ServerPlayNetworking.send(player, new BoryaPackets.SyncPayload(self.getId(), boryaFishing$data, false));
     }
 
     @Override
     public void boryaFishing$reelIn(ServerPlayer player) {
-        BoryaEntity self = (BoryaEntity) (Object) this;
-        if (boryaFishing$data.fishingState != BoryaCompanionData.FishingState.BITING) {
-            if (boryaFishing$data.fishingState == BoryaCompanionData.FishingState.WAITING) {
-                boryaFishing$data.fishingState = BoryaCompanionData.FishingState.IDLE;
-                ServerPlayNetworking.send(player, new BoryaPackets.SyncPayload(self.getId(), boryaFishing$data, false));
-                ServerPlayNetworking.send(player, new BoryaPackets.FeedbackPayload(self.getId(), false, "Рано подсёк — рыба уплыла!"));
-            }
-            return;
-        }
-
-        boryaFishing$data.fishingState = BoryaCompanionData.FishingState.IDLE;
-
-        float rareChance = 0.05f + (boryaFishing$data.rodLevel * 0.04f) + boryaFishing$data.getFriendshipLuckBonus();
-        BoryaCompanionData.FishType caught;
-        if (self.getRandom().nextFloat() < rareChance) {
-            caught = BoryaCompanionData.FishType.GOLDEN_CRUCIAN;
-        } else {
-            BoryaCompanionData.FishType[] common = {
-                    BoryaCompanionData.FishType.CARP,
-                    BoryaCompanionData.FishType.PERCH,
-                    BoryaCompanionData.FishType.PIKE
-            };
-            caught = common[self.getRandom().nextInt(common.length)];
-        }
-
-        int amount = (self.getRandom().nextFloat() < boryaFishing$data.gearLevel * 0.10f) ? 2 : 1;
-        boryaFishing$data.caughtFish.merge(caught, amount, Integer::sum);
-
-        self.level().playSound(null, self.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.NEUTRAL, 0.8f, 1.1f);
-        ServerPlayNetworking.send(player, new BoryaPackets.SyncPayload(self.getId(), boryaFishing$data, false));
-        ServerPlayNetworking.send(player, new BoryaPackets.FeedbackPayload(self.getId(), false,
-                "Поймано: " + caught.displayName + " x" + amount + (caught.rare ? " (Редкая!)" : "")));
+        boryaFishing$giveFish(player);
     }
 
     @Override
@@ -133,6 +240,7 @@ public abstract class BoryaEntityMixin implements BoryaCompanionAccess {
         if (earned > 0) {
             boryaFishing$data.currency += earned;
             self.level().playSound(null, self.blockPosition(), SoundEvents.VILLAGER_TRADE, SoundSource.NEUTRAL, 0.8f, 1.0f);
+            self.bubble().сказать("Продали рыбу на " + earned + " монет!");
             ServerPlayNetworking.send(player, new BoryaPackets.SyncPayload(self.getId(), boryaFishing$data, false));
             ServerPlayNetworking.send(player, new BoryaPackets.FeedbackPayload(self.getId(), false, "Продано на " + earned + " монет!"));
         }
@@ -141,6 +249,11 @@ public abstract class BoryaEntityMixin implements BoryaCompanionAccess {
     @Override
     public void boryaFishing$giveFish(ServerPlayer player) {
         BoryaEntity self = (BoryaEntity) (Object) this;
+        boryaFishing$data.fishingState = BoryaCompanionData.FishingState.IDLE;
+        boryaFishing$targetWater = null;
+        boryaFishing$targetShore = null;
+        boryaFishing$restoreHand(self);
+
         int given = 0;
         for (BoryaCompanionData.FishType type : BoryaCompanionData.FishType.values()) {
             int count = boryaFishing$data.caughtFish.getOrDefault(type, 0);
@@ -150,10 +263,10 @@ public abstract class BoryaEntityMixin implements BoryaCompanionAccess {
                 given += count;
             }
         }
-        if (given > 0) {
-            ServerPlayNetworking.send(player, new BoryaPackets.SyncPayload(self.getId(), boryaFishing$data, false));
-            ServerPlayNetworking.send(player, new BoryaPackets.FeedbackPayload(self.getId(), false, "Передано в сумку: " + given + " шт."));
-        }
+        self.bubble().сказать(given > 0 ? "Заканчиваю! Вот весь улов (" + given + " шт.)!" : "Заканчиваю рыбалку!");
+        ServerPlayNetworking.send(player, new BoryaPackets.SyncPayload(self.getId(), boryaFishing$data, false));
+        ServerPlayNetworking.send(player, new BoryaPackets.FeedbackPayload(self.getId(), false,
+                given > 0 ? "Боря отдал улов: " + given + " шт." : "Рыбалка остановлена."));
     }
 
     @Override
@@ -161,12 +274,12 @@ public abstract class BoryaEntityMixin implements BoryaCompanionAccess {
         BoryaEntity self = (BoryaEntity) (Object) this;
         int lvl = boryaFishing$data.getUpgradeLevel(type);
         if (lvl >= type.maxLevel) return;
-
         int cost = type.getNextCost(lvl);
         if (boryaFishing$data.currency >= cost) {
             boryaFishing$data.currency -= cost;
             boryaFishing$data.incrementUpgrade(type);
             self.level().playSound(null, self.blockPosition(), SoundEvents.ANVIL_USE, SoundSource.NEUTRAL, 0.5f, 1.3f);
+            self.bubble().сказать("О, новая «" + type.title + "»!");
             ServerPlayNetworking.send(player, new BoryaPackets.SyncPayload(self.getId(), boryaFishing$data, false));
             ServerPlayNetworking.send(player, new BoryaPackets.FeedbackPayload(self.getId(), false, "Улучшено: " + type.title));
         }
@@ -180,30 +293,27 @@ public abstract class BoryaEntityMixin implements BoryaCompanionAccess {
         boryaFishing$lastPetTick = now;
 
         boryaFishing$data.friendshipPoints += 5;
-
+        player.swing(InteractionHand.MAIN_HAND, true);
         self.getLookControl().setLookAt(player, 30.0F, 30.0F);
         if (self.onGround()) {
             self.push(0.0, 0.32, 0.0);
             self.hurtMarked = true;
         }
-
         if (self.level() instanceof ServerLevel sl) {
             sl.sendParticles(ParticleTypes.HEART, self.getX(), self.getY() + 1.2, self.getZ(), 6, 0.35, 0.35, 0.35, 0.05);
             sl.sendParticles(ParticleTypes.HAPPY_VILLAGER, self.getX(), self.getY() + 0.9, self.getZ(), 8, 0.4, 0.4, 0.4, 0.05);
         }
-
-        // Звук мурлыканья Бори из оригинального мода (mcfriend:skills.purr)
         Sounds.мяу(self, Sounds.МУРЧИТ);
 
         String reaction = switch (boryaFishing$data.getRank()) {
-            case ACQUAINTANCE -> "Боря: «Эй, аккуратнее! Но вообще… приятно.»";
-            case BUDDY -> "Боря: «Хех, спасибо, дружище!»";
-            case BRO -> "Боря: «Вот это по-братски!»";
-            case BEST_FRIEND -> "Боря: «Лучший друг на свете!»";
+            case ACQUAINTANCE -> "Эй, аккуратнее! Но вообще… приятно.";
+            case BUDDY -> "Хех, спасибо, дружище!";
+            case BRO -> "Вот это по-братски!";
+            case BEST_FRIEND -> "Лучший друг на свете!";
         };
-
+        self.bubble().сказать(reaction);
         ServerPlayNetworking.send(player, new BoryaPackets.SyncPayload(self.getId(), boryaFishing$data, false));
-        ServerPlayNetworking.send(player, new BoryaPackets.FeedbackPayload(self.getId(), true, reaction));
+        ServerPlayNetworking.send(player, new BoryaPackets.FeedbackPayload(self.getId(), true, "Боря: «" + reaction + "»"));
     }
 
     @Override
@@ -220,18 +330,18 @@ public abstract class BoryaEntityMixin implements BoryaCompanionAccess {
             if (count > 0) {
                 boryaFishing$data.caughtFish.put(type, count - 1);
                 boryaFishing$data.friendshipPoints += type.friendshipGain;
-
                 if (self.level() instanceof ServerLevel sl) {
                     sl.sendParticles(ParticleTypes.HEART, self.getX(), self.getY() + 1.2, self.getZ(), 5, 0.3, 0.3, 0.3, 0.04);
                 }
                 self.level().playSound(null, self.blockPosition(), SoundEvents.GENERIC_EAT, SoundSource.NEUTRAL, 1.0f, 1.0f);
-
+                self.bubble().сказать("Ммм, вкусный " + type.displayName + "!");
                 ServerPlayNetworking.send(player, new BoryaPackets.SyncPayload(self.getId(), boryaFishing$data, false));
                 ServerPlayNetworking.send(player, new BoryaPackets.FeedbackPayload(self.getId(), false,
                         "Боря съел «" + type.displayName + "»! (+" + type.friendshipGain + " дружбы)"));
                 return;
             }
         }
+        self.bubble().сказать("Сначала поймаем рыбу!");
         ServerPlayNetworking.send(player, new BoryaPackets.FeedbackPayload(self.getId(), false, "Сначала поймай рыбу!"));
     }
 
@@ -239,26 +349,14 @@ public abstract class BoryaEntityMixin implements BoryaCompanionAccess {
     public void boryaFishing$chat(ServerPlayer player) {
         BoryaEntity self = (BoryaEntity) (Object) this;
         String[] lines = switch (boryaFishing$data.getRank()) {
-            case ACQUAINTANCE -> new String[]{
-                    "Боря: «Сегодня тихая вода, но рыба хитрая.»",
-                    "Боря: «Принесёшь наживку получше — дело пойдёт.»"
-            };
-            case BUDDY -> new String[]{
-                    "Боря: «С тобой рыбачить веселее, чем одному!»",
-                    "Боря: «Чувствую, скоро поймаем золотого карася.»"
-            };
-            case BRO -> new String[]{
-                    "Боря: «Я присматриваю за поплавком, не переживай!»",
-                    "Боря: «Бро, у нас отличная команда.»"
-            };
-            case BEST_FRIEND -> new String[]{
-                    "Боря: «Ради тебя я хоть акулу из лужи вытащу!»",
-                    "Боря: «Лучший день — это рыбалка с тобой.»"
-            };
+            case ACQUAINTANCE -> new String[]{"Сегодня тихая вода, но рыба хитрая.", "Принесёшь наживку получше — дело пойдёт."};
+            case BUDDY -> new String[]{"С тобой рыбачить веселее, чем одному!", "Чувствую, скоро поймаем золотого карася."};
+            case BRO -> new String[]{"Я присматриваю за поплавком, не переживай!", "Бро, у нас отличная команда."};
+            case BEST_FRIEND -> new String[]{"Ради тебя я хоть акулу из лужи вытащу!", "Лучший день — это рыбалка с тобой."};
         };
         String line = lines[self.getRandom().nextInt(lines.length)];
-        self.level().playSound(null, self.blockPosition(), SoundEvents.VILLAGER_AMBIENT, SoundSource.NEUTRAL, 0.8f, 1.15f);
-        ServerPlayNetworking.send(player, new BoryaPackets.FeedbackPayload(self.getId(), false, line));
+        self.bubble().сказать(line);
+        ServerPlayNetworking.send(player, new BoryaPackets.FeedbackPayload(self.getId(), false, "Боря: «" + line + "»"));
     }
 
     @Unique

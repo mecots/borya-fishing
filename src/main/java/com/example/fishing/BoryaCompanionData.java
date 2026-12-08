@@ -94,6 +94,7 @@ public class BoryaCompanionData {
     public int rodLevel = 0;
     public int baitLevel = 0;
     public int gearLevel = 0;
+    public boolean hasRod = false;
 
     public FishingState fishingState = FishingState.IDLE;
     public final Map<FishType, Integer> caughtFish = new EnumMap<>(FishType.class);
@@ -146,6 +147,7 @@ public class BoryaCompanionData {
         tag.putInt("RodLevel", rodLevel);
         tag.putInt("BaitLevel", baitLevel);
         tag.putInt("GearLevel", gearLevel);
+        tag.putBoolean("HasRod", hasRod);
         tag.putInt("FishingState", fishingState.ordinal());
 
         CompoundTag fishTag = new CompoundTag();
@@ -162,6 +164,7 @@ public class BoryaCompanionData {
         rodLevel = tag.getInt("RodLevel");
         baitLevel = tag.getInt("BaitLevel");
         gearLevel = tag.getInt("GearLevel");
+        hasRod = tag.getBoolean("HasRod");
 
         int ord = tag.getInt("FishingState");
         FishingState[] states = FishingState.values();
@@ -179,6 +182,7 @@ public class BoryaCompanionData {
         buf.writeInt(rodLevel);
         buf.writeInt(baitLevel);
         buf.writeInt(gearLevel);
+        buf.writeBoolean(hasRod);
         buf.writeEnum(fishingState);
         for (FishType type : FishType.values()) {
             buf.writeInt(caughtFish.getOrDefault(type, 0));
@@ -192,6 +196,7 @@ public class BoryaCompanionData {
         data.rodLevel = buf.readInt();
         data.baitLevel = buf.readInt();
         data.gearLevel = buf.readInt();
+        data.hasRod = buf.readBoolean();
         data.fishingState = buf.readEnum(FishingState.class);
         for (FishType type : FishType.values()) {
             data.caughtFish.put(type, buf.readInt());
