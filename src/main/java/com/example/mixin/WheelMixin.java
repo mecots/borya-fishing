@@ -33,6 +33,7 @@ public abstract class WheelMixin {
             } else {
                 list.add(new WheelShow.Ответ("borya_start_fishing", "Рыбачить", data.hasRod, data.hasRod ? "" : "Дай Боре удочку"));
             }
+            list.add(new WheelShow.Ответ("borya_pet", "Погладить Борю", true, ""));
         }
         cir.setReturnValue(list);
     }
@@ -47,6 +48,9 @@ public abstract class WheelMixin {
             cir.setReturnValue(true);
         } else if ("borya_stop_fishing".equals(pick.id())) {
             access.boryaFishing$giveFish(player);
+            cir.setReturnValue(true);
+        } else if ("borya_pet".equals(pick.id())) {
+            access.boryaFishing$pet(player);
             cir.setReturnValue(true);
         }
     }
