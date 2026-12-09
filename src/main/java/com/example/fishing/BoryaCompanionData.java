@@ -34,7 +34,7 @@ public class BoryaCompanionData {
     public enum UpgradeType {
         ROD("Удочка", "Шанс редкого улова (+4%/ур.)", 50, 5),
         BAIT("Наживка", "Быстрее клёв (-0.5с/ур.)", 40, 5),
-        GEAR("Снаряжение", "Больше улова и цена (+15%/ур.)", 60, 5);
+        GEAR("Снаряжение", "Больше улова и цена (+15%/ур.)", 60, 5), GARDEN_HOE("Мотыга", "Больше урожая (+2 шт/ур.)", 45, 5), GARDEN_SEEDS("Семена", "Новые культуры на грядке", 55, 3), GARDEN_WATERING("Лейка", "Ускоренный рост культур", 65, 3);
 
         public final String title;
         public final String effectDesc;

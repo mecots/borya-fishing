@@ -330,12 +330,13 @@ public abstract class BoryaEntityMixin implements BoryaCompanionAccess {
         }
         Sounds.мяу(self, Sounds.МУРЧИТ);
 
-        String reaction = switch (boryaFishing$data.getRank()) {
-            case ACQUAINTANCE -> "Эй, аккуратнее! Но вообще… приятно.";
-            case BUDDY -> "Хех, спасибо, дружище!";
-            case BRO -> "Вот это по-братски!";
-            case BEST_FRIEND -> "Лучший друг на свете!";
-        };
+		String[] lines = switch (boryaFishing$data.getRank()) {
+			case ACQUAINTANCE -> new String[]{"Эй, аккуратнее! Но вообще... приятно.", "М-мяу... ладно, можешь ещё погладить.", "Ого, у тебя тёплая рука!", "Хм, неплохо. Продолжай.", "Только за ушами не сильно чеши!"};
+			case BUDDY -> new String[]{"Хех, спасибо, дружище!", "Мур-мур! Вот это кайф.", "О, то что надо после прогулки!", "Ты прямо знаешь, где почесать!", "Классно! Как настроение?"};
+			case BRO -> new String[]{"Вот это по-братски!", "Бро, ты лучший!", "Муррр! За такое я с тобой хоть в край света!", "Ахах, щекотно же!", "С тобой всегда уютно, бро."};
+			case BEST_FRIEND -> new String[]{"Лучший друг на свете!", "Мур-мур-мур! Обожаю тебя!", "Мы с тобой непобедимая команда!", "Могу мурчать так хоть весь день!", "Ты самый крутой хозяин!"};
+		};
+		String reaction = lines[self.getRandom().nextInt(lines.length)];
         self.bubble().сказать(reaction);
         ServerPlayNetworking.send(player, new BoryaPackets.SyncPayload(self.getId(), boryaFishing$data, false));
         ServerPlayNetworking.send(player, new BoryaPackets.FeedbackPayload(self.getId(), true, "Боря: «" + reaction + "»"));

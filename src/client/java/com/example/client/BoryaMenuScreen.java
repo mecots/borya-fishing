@@ -11,7 +11,7 @@ import net.minecraft.util.Mth;
 
 public class BoryaMenuScreen extends Screen {
 
-    private enum MainTab { FISHING, FRIENDSHIP, BUILD, PORTALS }
+    private enum MainTab { FISHING, FRIENDSHIP, BUILD, PORTALS, GARDENING }
     private enum FishingSubTab { ACTION, UPGRADES }
 
     private final int entityId;
@@ -59,37 +59,46 @@ public class BoryaMenuScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal("Рыбалка"), b -> {
             mainTab = MainTab.FISHING;
             rebuildWidgets();
-        }).bounds(left + 10, top + 8, 62, 20).build()).active = (mainTab != MainTab.FISHING);
+        }).bounds(left + 10, top + 5, 84, 15).build()).active = (mainTab != MainTab.FISHING);
 
         addRenderableWidget(Button.builder(Component.literal("Дружба"), b -> {
             mainTab = MainTab.FRIENDSHIP;
             rebuildWidgets();
-        }).bounds(left + 76, top + 8, 62, 20).build()).active = (mainTab != MainTab.FRIENDSHIP);
+        }).bounds(left + 98, top + 5, 84, 15).build()).active = (mainTab != MainTab.FRIENDSHIP);
 
         addRenderableWidget(Button.builder(Component.literal("Стройка"), b -> {
             mainTab = MainTab.BUILD;
             rebuildWidgets();
-        }).bounds(left + 142, top + 8, 62, 20).build()).active = (mainTab != MainTab.BUILD);
+        }).bounds(left + 186, top + 5, 84, 15).build()).active = (mainTab != MainTab.BUILD);
 
-        addRenderableWidget(Button.builder(Component.literal("Порталы"), b -> { mainTab = MainTab.PORTALS; rebuildWidgets(); }).bounds(left + 208, top + 8, 62, 20).build()).active = (mainTab != MainTab.PORTALS);
+        addRenderableWidget(Button.builder(Component.literal("Порталы"), b -> { mainTab = MainTab.PORTALS; rebuildWidgets(); }).bounds(left + 10, top + 22, 128, 15).build()).active = (mainTab != MainTab.PORTALS);
+		addRenderableWidget(Button.builder(Component.literal("Садовничество"), b -> { mainTab = MainTab.GARDENING; rebuildWidgets(); }).bounds(left + 142, top + 22, 128, 15).build()).active = (mainTab != MainTab.PORTALS);
 
         if (mainTab == MainTab.FISHING) {
             addRenderableWidget(Button.builder(Component.literal("Действие"), b -> {
                 fishingSubTab = FishingSubTab.ACTION;
                 rebuildWidgets();
-            }).bounds(left + 20, top + 34, 115, 18).build()).active = (fishingSubTab != FishingSubTab.ACTION);
+            }).bounds(left + 20, top + 40, 115, 16).build()).active = (fishingSubTab != FishingSubTab.ACTION);
 
             addRenderableWidget(Button.builder(Component.literal("Улучшения"), b -> {
                 fishingSubTab = FishingSubTab.UPGRADES;
                 rebuildWidgets();
-            }).bounds(left + 145, top + 34, 115, 18).build()).active = (fishingSubTab != FishingSubTab.UPGRADES);
+            }).bounds(left + 145, top + 40, 115, 16).build()).active = (fishingSubTab != FishingSubTab.UPGRADES);
 
             if (fishingSubTab == FishingSubTab.ACTION) initFishingAction(left, top);
             else initFishingUpgrades(left, top);
+		} else if (mainTab == MainTab.GARDENING) {
+			BoryaCompanionData.UpgradeType[] types = {BoryaCompanionData.UpgradeType.GARDEN_HOE, BoryaCompanionData.UpgradeType.GARDEN_SEEDS, BoryaCompanionData.UpgradeType.GARDEN_WATERING};
+			for (int i = 0; i < types.length; i++) {
+				BoryaCompanionData.UpgradeType type = types[i];
+				int y = top + 56 + i * 38;
+				g.drawString(this.font, type.title + " [" + data.getUpgradeLevel(type) + "/" + type.maxLevel + "]", left + 20, y, 0xFFFFFF);
+				g.drawString(this.font, type.effectDesc, left + 20, y + 11, 0xAAAAAA);
+			}
         } else if (mainTab == MainTab.FRIENDSHIP) {
             initFriendship(left, top);
         } else {
-            if (mainTab == MainTab.BUILD) initBuild(left, top); else initPortals(left, top);
+            if (mainTab == MainTab.BUILD) initBuild(left, top); else if (mainTab == MainTab.GARDENING) initGardenUpgrades(left, top); else initPortals(left, top);
         }
     }
 
@@ -100,6 +109,18 @@ public class BoryaMenuScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal("Сказать местоположение"), b -> { ClientPlayNetworking.send(new BoryaPackets.ActionPayload(entityId, BoryaPackets.ActionPayload.Action.TELL_LOCATION, 0)); this.onClose(); }).bounds(left + 20, top + 146, 240, 20).build());
     }
 
+	private void initGardenUpgrades(int left, int top) {
+		BoryaCompanionData.UpgradeType[] types = {BoryaCompanionData.UpgradeType.GARDEN_HOE, BoryaCompanionData.UpgradeType.GARDEN_SEEDS, BoryaCompanionData.UpgradeType.GARDEN_WATERING};
+		for (int i = 0; i < types.length; i++) {
+			BoryaCompanionData.UpgradeType type = types[i];
+			int lvl = data.getUpgradeLevel(type);
+			int cost = type.getNextCost(lvl);
+			boolean maxed = lvl >= type.maxLevel;
+			Button btn = addRenderableWidget(Button.builder(Component.literal(maxed ? "Макс." : (cost + " м.")), b -> ClientPlayNetworking.send(new BoryaPackets.ActionPayload(entityId, BoryaPackets.ActionPayload.Action.BUY_UPGRADE, type.ordinal()))).bounds(left + 200, top + 56 + i * 38, 60, 20).build());
+			btn.active = !maxed && data.currency >= cost;
+		}
+		addRenderableWidget(Button.builder(Component.literal("Построить грядку (3x3)"), b -> { ClientPlayNetworking.send(new BoryaPackets.ActionPayload(entityId, BoryaPackets.ActionPayload.Action.BUILD_FARM, 0)); this.onClose(); }).bounds(left + 20, top + 172, 240, 20).build());
+	}
     private void initBuild(int left, int top) {
         addRenderableWidget(Button.builder(Component.literal("Построить грядку (3x3)"), b -> {
             ClientPlayNetworking.send(new BoryaPackets.ActionPayload(entityId, BoryaPackets.ActionPayload.Action.BUILD_FARM, 0));
@@ -141,7 +162,7 @@ public class BoryaMenuScreen extends Screen {
     }
 
     private void initFishingUpgrades(int left, int top) {
-        BoryaCompanionData.UpgradeType[] types = BoryaCompanionData.UpgradeType.values();
+        BoryaCompanionData.UpgradeType[] types = new BoryaCompanionData.UpgradeType[]{BoryaCompanionData.UpgradeType.ROD, BoryaCompanionData.UpgradeType.BAIT, BoryaCompanionData.UpgradeType.GEAR};
         for (int i = 0; i < types.length; i++) {
             BoryaCompanionData.UpgradeType type = types[i];
             int lvl = data.getUpgradeLevel(type);
@@ -213,7 +234,7 @@ public class BoryaMenuScreen extends Screen {
                     y += 12;
                 }
             } else {
-                BoryaCompanionData.UpgradeType[] types = BoryaCompanionData.UpgradeType.values();
+                BoryaCompanionData.UpgradeType[] types = new BoryaCompanionData.UpgradeType[]{BoryaCompanionData.UpgradeType.ROD, BoryaCompanionData.UpgradeType.BAIT, BoryaCompanionData.UpgradeType.GEAR};
                 for (int i = 0; i < types.length; i++) {
                     BoryaCompanionData.UpgradeType type = types[i];
                     int y = top + 64 + i * 38;
@@ -221,6 +242,14 @@ public class BoryaMenuScreen extends Screen {
                     g.drawString(this.font, type.effectDesc, left + 20, y + 11, 0xAAAAAA);
                 }
             }
+		} else if (mainTab == MainTab.GARDENING) {
+			BoryaCompanionData.UpgradeType[] types = {BoryaCompanionData.UpgradeType.GARDEN_HOE, BoryaCompanionData.UpgradeType.GARDEN_SEEDS, BoryaCompanionData.UpgradeType.GARDEN_WATERING};
+			for (int i = 0; i < types.length; i++) {
+				BoryaCompanionData.UpgradeType type = types[i];
+				int y = top + 56 + i * 38;
+				g.drawString(this.font, type.title + " [" + data.getUpgradeLevel(type) + "/" + type.maxLevel + "]", left + 20, y, 0xFFFFFF);
+				g.drawString(this.font, type.effectDesc, left + 20, y + 11, 0xAAAAAA);
+			}
         } else if (mainTab == MainTab.FRIENDSHIP) {
             BoryaCompanionData.FriendshipRank rank = data.getRank();
             g.drawString(this.font, "Статус: " + rank.title + " (" + data.friendshipPoints + " очк.)", left + 20, top + 40, 0xFF88AA);
