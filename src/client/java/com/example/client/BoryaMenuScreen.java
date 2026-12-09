@@ -108,10 +108,10 @@ public class BoryaMenuScreen extends Screen {
 			int lvl = data.getUpgradeLevel(type);
 			int cost = type.getNextCost(lvl);
 			boolean maxed = lvl >= type.maxLevel;
-			Button btn = addRenderableWidget(Button.builder(Component.literal(maxed ? "Макс." : (cost + " м.")), b -> ClientPlayNetworking.send(new BoryaPackets.ActionPayload(entityId, BoryaPackets.ActionPayload.Action.BUY_UPGRADE, type.ordinal()))).bounds(left + 200, top + 56 + i * 38, 60, 20).build());
+			Button btn = addRenderableWidget(Button.builder(Component.literal(maxed ? "Макс." : (cost + " м.")), b -> ClientPlayNetworking.send(new BoryaPackets.ActionPayload(entityId, BoryaPackets.ActionPayload.Action.BUY_UPGRADE, type.ordinal()))).bounds(left + 200, top + 52 + i * 36, 60, 20).build());
 			btn.active = !maxed && data.currency >= cost;
 		}
-		addRenderableWidget(Button.builder(Component.literal("Построить грядку (3x3)"), b -> { ClientPlayNetworking.send(new BoryaPackets.ActionPayload(entityId, BoryaPackets.ActionPayload.Action.BUILD_FARM, 0)); this.onClose(); }).bounds(left + 20, top + 172, 240, 20).build());
+		addRenderableWidget(Button.builder(Component.literal("Построить грядку (3x3)"), b -> { ClientPlayNetworking.send(new BoryaPackets.ActionPayload(entityId, BoryaPackets.ActionPayload.Action.BUILD_FARM, 0)); this.onClose(); }).bounds(left + 20, top + 162, 240, 18).build());
 	}
     private void initBuild(int left, int top) {
         addRenderableWidget(Button.builder(Component.literal("Построить грядку (3x3)"), b -> {
@@ -238,7 +238,7 @@ public class BoryaMenuScreen extends Screen {
 			BoryaCompanionData.UpgradeType[] types = {BoryaCompanionData.UpgradeType.GARDEN_HOE, BoryaCompanionData.UpgradeType.GARDEN_SEEDS, BoryaCompanionData.UpgradeType.GARDEN_WATERING};
 			for (int i = 0; i < types.length; i++) {
 				BoryaCompanionData.UpgradeType type = types[i];
-				int y = top + 56 + i * 38;
+				int y = top + 52 + i * 36;
 				g.drawString(this.font, type.title + " [" + data.getUpgradeLevel(type) + "/" + type.maxLevel + "]", left + 20, y, 0xFFFFFF);
 				g.drawString(this.font, type.effectDesc, left + 20, y + 11, 0xAAAAAA);
 			}

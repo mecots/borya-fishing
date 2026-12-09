@@ -21,13 +21,34 @@ public class BoryaGardening {
     public static void plantSeeds(BoryaEntity borya, ServerPlayer player) {
         if (!(borya.level() instanceof ServerLevel sl)) return;
         BlockPos origin = borya.blockPosition();
-        int planted = 0;
-        boolean foundFarmland = false;
-        int waterLvl = 0;
+        int waterLvl = 0, hoeLvl = 0, seedsLvl = 0;
         if (borya instanceof BoryaCompanionAccess access) {
-            waterLvl = access.boryaFishing$getData().getUpgradeLevel(BoryaCompanionData.UpgradeType.GARDEN_WATERING);
+            BoryaCompanionData d = access.boryaFishing$getData();
+            waterLvl = d.getUpgradeLevel(BoryaCompanionData.UpgradeType.GARDEN_WATERING);
+            hoeLvl = d.getUpgradeLevel(BoryaCompanionData.UpgradeType.GARDEN_HOE);
+            seedsLvl = d.getUpgradeLevel(BoryaCompanionData.UpgradeType.GARDEN_SEEDS);
         }
 
+        if (hoeLvl > 0) {
+            int tilled = 0;
+            int maxTill = hoeLvl * 2;
+            for (int dx = -3; dx <= 3 && tilled < maxTill; dx++) {
+                for (int dz = -3; dz <= 3 && tilled < maxTill; dz++) {
+                    BlockPos p = origin.offset(dx, -1, dz);
+                    if ((sl.getBlockState(p).is(Blocks.GRASS_BLOCK) || sl.getBlockState(p).is(Blocks.DIRT))
+                            && sl.getBlockState(p.above()).isAir() && sl.canSeeSky(p.above())) {
+                        sl.setBlock(p, Blocks.FARMLAND.defaultBlockState(), 3);
+                        tilled++;
+                    }
+                }
+            }
+        }
+
+        int planted = 0;
+        boolean foundFarmland = false;
+        Block[] bonusCrops = {Blocks.CARROTS, Blocks.POTATOES, Blocks.BEETROOTS};
+
+        outer:
         for (int dx = -8; dx <= 8; dx++) {
             for (int dz = -8; dz <= 8; dz++) {
                 for (int dy = -3; dy <= 3; dy++) {
@@ -37,13 +58,18 @@ public class BoryaGardening {
                     foundFarmland = true;
                     if (!sl.getBlockState(above).isAir()) continue;
 
-                    Block crop = takeSeedBlock(player);
+                    Block crop = null;
+                    if (seedsLvl > 0 && sl.random.nextInt(100) < seedsLvl * 20) {
+                        crop = bonusCrops[sl.random.nextInt(Math.min(seedsLvl, bonusCrops.length))];
+                    } else {
+                        crop = takeSeedBlock(player);
+                    }
                     if (crop == null) {
                         if (planted == 0) {
                             borya.bubble().сказать("У тебя нет семян в инвентаре!");
                             return;
                         }
-                        break;
+                        break outer;
                     }
                     BlockState state = crop.defaultBlockState();
                     if (waterLvl > 0 && crop instanceof CropBlock cb) {

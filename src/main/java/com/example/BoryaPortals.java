@@ -53,7 +53,7 @@ public class BoryaPortals {
             ServerLevel nether = sl.getServer().getLevel(Level.NETHER);
             if (nether == null) return;
             PORTAL_TARGETS.remove(borya.getUUID());
-            borya.getNavigation().stop();
+            borya.getNavigation().stop(); if (borya instanceof BoryaCompanionAccess acc) acc.boryaFishing$getData().fishingState = com.example.fishing.BoryaCompanionData.FishingState.IDLE;
             BlockPos safe = findSafeNetherPos(nether, (int) Math.floor(borya.getX() / 8.0), (int) Math.floor(borya.getZ() / 8.0));
             borya.bubble().сказать("Телепортируюсь в Ад!");
             borya.changeDimension(new DimensionTransition(
@@ -66,8 +66,8 @@ public class BoryaPortals {
         BlockPos origin = borya.blockPosition();
         BlockPos best = null;
         double bestDist = Double.MAX_VALUE;
-        for (int dx = -36; dx <= 36; dx++) {
-            for (int dz = -36; dz <= 36; dz++) {
+        for (int dx = -24; dx <= 24; dx++) {
+            for (int dz = -24; dz <= 24; dz++) {
                 for (int dy = -8; dy <= 8; dy++) {
                     BlockPos p = origin.offset(dx, dy, dz);
                     if (borya.level().getBlockState(p).is(targetBlock)) {
@@ -101,8 +101,8 @@ public class BoryaPortals {
                 }
             }
         }
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dz = -1; dz <= 1; dz++) {
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
                 nether.setBlock(new BlockPos(cx + dx, 64, cz + dz), Blocks.NETHERRACK.defaultBlockState(), 3);
                 nether.setBlock(new BlockPos(cx + dx, 65, cz + dz), Blocks.AIR.defaultBlockState(), 3);
                 nether.setBlock(new BlockPos(cx + dx, 66, cz + dz), Blocks.AIR.defaultBlockState(), 3);
@@ -113,7 +113,7 @@ public class BoryaPortals {
 
     public static void stopPortal(BoryaEntity borya) {
         PORTAL_TARGETS.remove(borya.getUUID());
-        borya.getNavigation().stop();
+        borya.getNavigation().stop(); if (borya instanceof BoryaCompanionAccess acc) acc.boryaFishing$getData().fishingState = com.example.fishing.BoryaCompanionData.FishingState.IDLE;
         borya.bubble().сказать("Ладно, не иду в портал.");
     }
 }
