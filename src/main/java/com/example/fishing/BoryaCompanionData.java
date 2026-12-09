@@ -94,6 +94,9 @@ public class BoryaCompanionData {
     public int rodLevel = 0;
     public int baitLevel = 0;
     public int gearLevel = 0;
+	public int gardenHoeLevel = 0;
+	public int gardenSeedsLevel = 0;
+	public int gardenWateringLevel = 0;
     public boolean hasRod = false;
 
     public FishingState fishingState = FishingState.IDLE;
@@ -110,6 +113,9 @@ public class BoryaCompanionData {
             case ROD -> rodLevel;
             case BAIT -> baitLevel;
             case GEAR -> gearLevel;
+			case GARDEN_HOE -> gardenHoeLevel;
+			case GARDEN_SEEDS -> gardenSeedsLevel;
+			case GARDEN_WATERING -> gardenWateringLevel;
         };
     }
 
@@ -118,6 +124,9 @@ public class BoryaCompanionData {
             case ROD -> rodLevel++;
             case BAIT -> baitLevel++;
             case GEAR -> gearLevel++;
+			case GARDEN_HOE -> gardenHoeLevel++;
+			case GARDEN_SEEDS -> gardenSeedsLevel++;
+			case GARDEN_WATERING -> gardenWateringLevel++;
         }
     }
 
@@ -147,6 +156,9 @@ public class BoryaCompanionData {
         tag.putInt("RodLevel", rodLevel);
         tag.putInt("BaitLevel", baitLevel);
         tag.putInt("GearLevel", gearLevel);
+		tag.putInt("GardenHoeLevel", gardenHoeLevel);
+		tag.putInt("GardenSeedsLevel", gardenSeedsLevel);
+		tag.putInt("GardenWateringLevel", gardenWateringLevel);
         tag.putBoolean("HasRod", hasRod);
         tag.putInt("FishingState", fishingState.ordinal());
 
@@ -164,6 +176,9 @@ public class BoryaCompanionData {
         rodLevel = tag.getInt("RodLevel");
         baitLevel = tag.getInt("BaitLevel");
         gearLevel = tag.getInt("GearLevel");
+		gardenHoeLevel = tag.getInt("GardenHoeLevel");
+		gardenSeedsLevel = tag.getInt("GardenSeedsLevel");
+		gardenWateringLevel = tag.getInt("GardenWateringLevel");
         hasRod = tag.getBoolean("HasRod");
 
         int ord = tag.getInt("FishingState");
@@ -182,6 +197,9 @@ public class BoryaCompanionData {
         buf.writeInt(rodLevel);
         buf.writeInt(baitLevel);
         buf.writeInt(gearLevel);
+		buf.writeInt(gardenHoeLevel);
+		buf.writeInt(gardenSeedsLevel);
+		buf.writeInt(gardenWateringLevel);
         buf.writeBoolean(hasRod);
         buf.writeEnum(fishingState);
         for (FishType type : FishType.values()) {
@@ -196,6 +214,9 @@ public class BoryaCompanionData {
         data.rodLevel = buf.readInt();
         data.baitLevel = buf.readInt();
         data.gearLevel = buf.readInt();
+		data.gardenHoeLevel = buf.readInt();
+		data.gardenSeedsLevel = buf.readInt();
+		data.gardenWateringLevel = buf.readInt();
         data.hasRod = buf.readBoolean();
         data.fishingState = buf.readEnum(FishingState.class);
         for (FishType type : FishType.values()) {
