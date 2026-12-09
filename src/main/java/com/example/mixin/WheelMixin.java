@@ -1,6 +1,7 @@
 package com.example.mixin;
 
 import com.example.BoryaCompanionAccess;
+import com.example.BoryaGardening;
 import com.example.fishing.BoryaCompanionData;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.wheel.Wheel;
@@ -34,11 +35,12 @@ public abstract class WheelMixin {
                 list.add(new WheelShow.Ответ("borya_start_fishing", "Рыбачить", data.hasRod, data.hasRod ? "" : "Дай Боре удочку"));
             }
             list.add(new WheelShow.Ответ("borya_pet", "Погладить Борю", true, ""));
+            list.add(new WheelShow.Ответ("borya_plant_seeds", "Садить семена", true, "", "Попросить\u2026"));
         }
         cir.setReturnValue(list);
     }
 
-    @Inject(method = "выбрал", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "выбран", at = @At("HEAD"), cancellable = true)
     private static void onPickFishing(ServerPlayer player, WheelPick pick, CallbackInfoReturnable<Boolean> cir) {
         BoryaEntity borya = ближний(player);
         if (!(borya instanceof BoryaCompanionAccess access)) return;
@@ -51,6 +53,9 @@ public abstract class WheelMixin {
             cir.setReturnValue(true);
         } else if ("borya_pet".equals(pick.id())) {
             access.boryaFishing$pet(player);
+            cir.setReturnValue(true);
+        } else if ("borya_plant_seeds".equals(pick.id())) {
+            BoryaGardening.plantSeeds(borya, player);
             cir.setReturnValue(true);
         }
     }

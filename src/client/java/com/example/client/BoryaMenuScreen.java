@@ -87,14 +87,6 @@ public class BoryaMenuScreen extends Screen {
 
             if (fishingSubTab == FishingSubTab.ACTION) initFishingAction(left, top);
             else initFishingUpgrades(left, top);
-		} else if (mainTab == MainTab.GARDENING) {
-			BoryaCompanionData.UpgradeType[] types = {BoryaCompanionData.UpgradeType.GARDEN_HOE, BoryaCompanionData.UpgradeType.GARDEN_SEEDS, BoryaCompanionData.UpgradeType.GARDEN_WATERING};
-			for (int i = 0; i < types.length; i++) {
-				BoryaCompanionData.UpgradeType type = types[i];
-				int y = top + 56 + i * 38;
-				g.drawString(this.font, type.title + " [" + data.getUpgradeLevel(type) + "/" + type.maxLevel + "]", left + 20, y, 0xFFFFFF);
-				g.drawString(this.font, type.effectDesc, left + 20, y + 11, 0xAAAAAA);
-			}
         } else if (mainTab == MainTab.FRIENDSHIP) {
             initFriendship(left, top);
         } else {
