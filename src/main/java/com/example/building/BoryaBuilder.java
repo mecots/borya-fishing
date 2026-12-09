@@ -34,21 +34,26 @@ public class BoryaBuilder {
 
     public void start(BoryaEntity borya, Project type) {
         stop(borya, false);
+        BlockPos base = findOpenOutdoorSpot(borya);
+        if (base == null) {
+            borya.bubble().сказать("Выведи меня на улицу, тут крыша мешает!");
+            return;
+        }
+
         this.project = type;
         this.steps.clear();
         this.stepIndex = 0;
 
-        BlockPos base = borya.blockPosition().offset(2, 0, 2);
         if (type == Project.FARM) {
             prepareFarm(base);
-            borya.bubble().сказать("Иду искать землю и воду для грядки!");
+            borya.bubble().сказать("Иду на улицу искать землю для грядки!");
         } else if (type == Project.HOUSE) {
             prepareHouse(base);
-            borya.bubble().сказать("Иду искать дерево для домика!");
+            borya.bubble().сказать("Иду на поляну искать дерево для домика!");
         }
 
         this.gatherTarget = findResource(borya, type == Project.HOUSE);
-        this.gatherTicks = 120; // до 6 секунд поиска ресурсов
+        this.gatherTicks = 120;
         this.phase = Phase.GATHERING;
     }
 
@@ -80,7 +85,7 @@ public class BoryaBuilder {
                 borya.level().playSound(null, gatherTarget, SoundEvents.WOOD_BREAK, SoundSource.NEUTRAL, 0.7f, 1.0f);
             }
             phase = Phase.BUILDING;
-            borya.bubble().сказать("Ресурсы собрал, начинаю строить!");
+            borya.bubble().сказать("Ресурсы собрал, иду строить на поляну!");
             return;
         }
 
@@ -94,7 +99,7 @@ public class BoryaBuilder {
 
             Step step = steps.get(stepIndex);
             double distSq = borya.blockPosition().distSqr(step.pos);
-            if (distSq > 20.0) {
+            if (distSq > 16.0) {
                 borya.getNavigation().moveTo(step.pos.getX() + 0.5, step.pos.getY(), step.pos.getZ() + 0.5, 1.15D);
             }
 
@@ -108,6 +113,34 @@ public class BoryaBuilder {
             lvl.playSound(null, step.pos, SoundEvents.WOOD_PLACE, SoundSource.BLOCKS, 0.7f, 1.0f);
             stepIndex++;
         }
+    }
+
+    private BlockPos findOpenOutdoorSpot(BoryaEntity borya) {
+        Level lvl = borya.level();
+        BlockPos origin = borya.blockPosition();
+        BlockPos best = null;
+        double bestDist = Double.MAX_VALUE;
+
+        for (int dx = -28; dx <= 28; dx += 2) {
+            for (int dz = -28; dz <= 28; dz += 2) {
+                if (dx * dx + dz * dz < 25) continue; // не прямо под ногами
+                for (int dy = -4; dy <= 5; dy++) {
+                    BlockPos p = origin.offset(dx, dy, dz);
+                    if (!lvl.canSeeSky(p)) continue;
+                    BlockState ground = lvl.getBlockState(p.below());
+                    if (ground.isAir() || ground.is(BlockTags.PLANKS) || ground.is(Blocks.WATER)) continue;
+                    if (!lvl.getBlockState(p).getCollisionShape(lvl, p).isEmpty()) continue;
+                    if (!lvl.getBlockState(p.above()).getCollisionShape(lvl, p.above()).isEmpty()) continue;
+
+                    double d = origin.distSqr(p);
+                    if (d < bestDist) {
+                        bestDist = d;
+                        best = p;
+                    }
+                }
+            }
+        }
+        return best;
     }
 
     private BlockPos findResource(BoryaEntity borya, boolean needWood) {
@@ -148,13 +181,11 @@ public class BoryaBuilder {
     }
 
     private void prepareHouse(BlockPos base) {
-        // Пол 5x5
         for (int x = 0; x < 5; x++) {
             for (int z = 0; z < 5; z++) {
                 steps.add(new Step(base.offset(x, -1, z), Blocks.OAK_PLANKS.defaultBlockState()));
             }
         }
-        // Стены (высота 3)
         for (int y = 0; y < 3; y++) {
             for (int x = 0; x < 5; x++) {
                 for (int z = 0; z < 5; z++) {
@@ -170,7 +201,6 @@ public class BoryaBuilder {
                 }
             }
         }
-        // Крыша и факел внутри
         for (int x = 0; x < 5; x++) {
             for (int z = 0; z < 5; z++) {
                 steps.add(new Step(base.offset(x, 3, z), Blocks.SPRUCE_PLANKS.defaultBlockState()));
